@@ -7,13 +7,16 @@ export default function AdminUsers() {
   
   // UI States
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState('add'); // 'add' or 'edit'
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
 
   // Data States
   const [users, setUsers] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [currentUserId, setCurrentUserId] = useState(null);
+  
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -34,9 +37,18 @@ export default function AdminUsers() {
 
   const fetchUsers = async () => {
     try {
-      const res = await fetch('http://localhost:5000/api/users/all');
+      const token = localStorage.getItem('token');
+      const res = await fetch('http://localhost:5000/api/users/all',{
+        headers: {
+        'Authorization': `Bearer ${token}`
+        }
+      });
       const data = await res.json();
-      setUsers(data);
+      if (res.ok) {
+        setUsers(data);
+      } else {
+        console.error("Error from server:", data.error);
+      }
     } catch (error) {
       console.error("Failed to fetch users:", error);
     }
@@ -46,8 +58,13 @@ export default function AdminUsers() {
     if (!window.confirm(`Are you sure you want to delete ${name}? This action cannot be undone.`)) return;
 
     try {
+      const token = localStorage.getItem('token');
+
       const response = await fetch(`http://localhost:5000/api/users/${id}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}` // Send token to server
+        }
       });
 
       if (response.ok) {
@@ -61,22 +78,79 @@ export default function AdminUsers() {
     }
   };
 
-  // --- New User Handlers ---
+  // --- NEW: Download Data Handler ---
+  const handleDownloadData = () => {
+    if (users.length === 0) {
+      alert("No data available to download.");
+      return;
+    }
+
+    // Format the data into a readable text string
+    let fileContent = "CampusConnect User Data Export\n";
+    fileContent += "================================\n\n";
+    
+    users.forEach((user, index) => {
+      fileContent += `User #${index + 1}\n`;
+      fileContent += `Name  : ${user.name}\n`;
+      fileContent += `Email : ${user.email}\n`;
+      fileContent += `Role  : ${user.role || 'student'}\n`;
+      fileContent += `--------------------------------\n`;
+    });
+
+    // Create a Blob from the text string
+    const blob = new Blob([fileContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    
+    // Create a temporary anchor element to trigger the download
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'CampusConnect_Users.txt'; // Name of the downloaded file
+    document.body.appendChild(link);
+    link.click();
+    
+    // Cleanup
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  // --- Modal Handlers ---
+  const openAddModal = () => {
+    setModalMode('add');
+    setFormData({ name: '', email: '', password: '', role: 'student' });
+    setFormError("");
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (user) => {
+    setModalMode('edit');
+    setCurrentUserId(user.id);
+    setFormData({ 
+      name: user.name, 
+      email: user.email, 
+      password: '', // Leave blank unless they want to change it
+      role: user.role || 'student' 
+    });
+    setFormError("");
+    setIsModalOpen(true);
+  };
+
+  // --- Form Handlers ---
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     if (formError) setFormError(""); // Clear errors when typing
   };
 
-  const handleCreateUser = async (e) => {
+  const handleSubmitUser = async (e) => {
     e.preventDefault();
     setFormError("");
 
-    if (!formData.name || !formData.email || !formData.password) {
-      setFormError("All fields are required.");
+    if (!formData.name || !formData.email) {
+      setFormError("Name and email are required.");
       return;
     }
 
-    if (formData.password.length < 6) {
+    // Password is required for adding, but optional for editing
+    if (modalMode === 'add' && (!formData.password || formData.password.length < 6)) {
       setFormError("Password must be at least 6 characters.");
       return;
     }
@@ -84,22 +158,47 @@ export default function AdminUsers() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/admin/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
+      if (modalMode === 'add') {
+        // --- ADD USER ---
+        const response = await fetch('http://localhost:5000/api/admin/users', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` // Send token
+          },
+          body: JSON.stringify(formData)
+        });
+        const data = await response.json();
 
-      const data = await response.json();
-
-      if (response.ok) {
-        // Instantly add new user to the table
-        setUsers([...users, data]);
-        // Reset and close modal
-        setFormData({ name: '', email: '', password: '', role: 'student' });
-        setIsAddModalOpen(false);
+        if (response.ok) {
+          setUsers([...users, data]); // Instantly add to table
+          setIsModalOpen(false);
+        } else {
+          setFormError(data.error || "Failed to create user.");
+        }
       } else {
-        setFormError(data.error || "Failed to create user.");
+        // --- EDIT USER ---
+        const response = await fetch(`http://localhost:5000/api/users/${currentUserId}`, {
+          method: 'PATCH',
+          headers: { 
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}` // Send token
+          },
+          body: JSON.stringify(formData)
+        });
+        const data = await response.json();
+
+        if (response.ok) {
+          // Instantly update the specific user in the table array
+          setUsers(users.map(u => 
+            u.id === currentUserId 
+              ? { ...u, name: formData.name, email: formData.email, role: formData.role } 
+              : u
+          ));
+          setIsModalOpen(false);
+        } else {
+          setFormError(data.error || "Failed to update user.");
+        }
       }
     } catch (error) {
       console.error("Connection error:", error);
@@ -136,7 +235,7 @@ export default function AdminUsers() {
       <aside className={`w-72 bg-white/80 backdrop-blur-xl border-r border-slate-200/60 flex-shrink-0 flex-col transition-transform duration-300 transform ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 absolute md:relative z-50 h-full shadow-[20px_0_40px_rgba(0,0,0,0.05)] md:shadow-none flex`}>
         <div className="h-20 flex items-center px-8 border-b border-slate-200/50">
           <Link to="/" className="flex items-center space-x-2 group cursor-pointer">
-            <span className="font-bold text-2xl bg-gradient-to-r from-indigo-600 to-rose-500 text-gradient">CampusConnect</span>
+            <span className="font-bold text-2xl bg-gradient-to-r from-indigo-600 to-rose-500 text-transparent bg-clip-text">CampusConnect</span>
           </Link>
           <button onClick={() => setIsSidebarOpen(false)} className="md:hidden ml-auto text-slate-400 hover:text-rose-500 transition-colors">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -180,12 +279,12 @@ export default function AdminUsers() {
         <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-8 z-10 relative">
           <div className="max-w-5xl mx-auto">
             
-            {/* Search Bar & Add Button */}
+            {/* Search Bar & Actions */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
               <h3 className="text-xl font-bold text-slate-800">User Management</h3>
               
-              <div className="flex items-center gap-4 w-full sm:w-auto">
-                <div className="relative w-full sm:w-72">
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="relative w-full sm:w-64">
                   <svg className="w-5 h-5 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                   <input 
                     type="text" 
@@ -196,12 +295,23 @@ export default function AdminUsers() {
                   />
                 </div>
                 
+                {/* NEW DOWNLOAD BUTTON */}
                 <button 
-                  onClick={() => setIsAddModalOpen(true)}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-5 rounded-xl shadow-sm hover:shadow-md transition-all whitespace-nowrap flex items-center gap-2"
+                  onClick={handleDownloadData}
+                  className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2 px-4 rounded-xl shadow-sm hover:shadow-md transition-all whitespace-nowrap flex items-center gap-2"
+                  title="Download Users as Text File"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                  <span className="hidden sm:inline">Export</span>
+                </button>
+
+                {/* ADD USER BUTTON */}
+                <button 
+                  onClick={openAddModal}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-xl shadow-sm hover:shadow-md transition-all whitespace-nowrap flex items-center gap-2"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
-                  Add User
+                  <span className="hidden sm:inline">Add User</span>
                 </button>
               </div>
             </div>
@@ -229,7 +339,17 @@ export default function AdminUsers() {
                               {user.role || 'student'}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-6 py-4 flex justify-end items-center gap-4">
+                            
+                            {/* EDIT BUTTON */}
+                            <button 
+                              onClick={() => openEditModal(user)}
+                              className="text-indigo-500 hover:text-indigo-700 font-semibold text-sm transition-colors"
+                            >
+                              Edit
+                            </button>
+
+                            {/* DELETE BUTTON */}
                             <button 
                               onClick={() => handleDelete(user.id, user.name)}
                               disabled={user.role === 'admin'} 
@@ -237,6 +357,7 @@ export default function AdminUsers() {
                             >
                               Delete
                             </button>
+                            
                           </td>
                         </tr>
                       ))
@@ -256,25 +377,25 @@ export default function AdminUsers() {
         </main>
       </div>
 
-      {/* --- ADD USER MODAL --- */}
-      {isAddModalOpen && (
+      {/* --- ADD/EDIT USER MODAL --- */}
+      {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          {/* Backdrop */}
           <div 
             className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity"
-            onClick={() => setIsAddModalOpen(false)}
+            onClick={() => setIsModalOpen(false)}
           ></div>
           
-          {/* Modal Content */}
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md relative z-10 overflow-hidden transform transition-all fade-in-up">
             <div className="bg-gradient-to-r from-indigo-600 to-rose-500 px-6 py-4 flex justify-between items-center">
-              <h3 className="text-white font-bold text-lg">Create New User</h3>
-              <button onClick={() => setIsAddModalOpen(false)} className="text-white/80 hover:text-white transition-colors">
+              <h3 className="text-white font-bold text-lg">
+                {modalMode === 'add' ? 'Create New User' : 'Edit User'}
+              </h3>
+              <button onClick={() => setIsModalOpen(false)} className="text-white/80 hover:text-white transition-colors">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
               </button>
             </div>
             
-            <form onSubmit={handleCreateUser} className="p-6 sm:p-8 space-y-4">
+            <form onSubmit={handleSubmitUser} className="p-6 sm:p-8 space-y-4">
               
               {formError && (
                 <div className="bg-rose-50 text-rose-600 text-sm font-medium px-4 py-3 rounded-xl border border-rose-100 flex items-center gap-2">
@@ -308,14 +429,16 @@ export default function AdminUsers() {
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-slate-700 mb-1">Temporary Password</label>
+                <label className="block text-sm font-bold text-slate-700 mb-1">
+                  {modalMode === 'add' ? 'Temporary Password' : 'New Password (Optional)'}
+                </label>
                 <input 
                   type="text" 
                   name="password"
                   value={formData.password}
                   onChange={handleInputChange}
                   className="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
-                  placeholder="Minimum 6 characters"
+                  placeholder={modalMode === 'add' ? "Minimum 6 characters" : "Leave blank to keep current"}
                 />
               </div>
 
@@ -335,7 +458,7 @@ export default function AdminUsers() {
               <div className="pt-4 flex gap-3">
                 <button 
                   type="button" 
-                  onClick={() => setIsAddModalOpen(false)}
+                  onClick={() => setIsModalOpen(false)}
                   className="w-1/2 py-2.5 rounded-xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors"
                 >
                   Cancel
@@ -345,7 +468,7 @@ export default function AdminUsers() {
                   disabled={isSubmitting}
                   className="w-1/2 py-2.5 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors disabled:opacity-70 flex items-center justify-center gap-2"
                 >
-                  {isSubmitting ? 'Creating...' : 'Create User'}
+                  {isSubmitting ? 'Saving...' : (modalMode === 'add' ? 'Create User' : 'Save Changes')}
                 </button>
               </div>
 

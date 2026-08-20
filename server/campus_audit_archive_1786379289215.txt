@@ -1,0 +1,3 @@
+[10/8/2026, 9:52:15 pm] SYSTEM: Server started and connected to MongoDB.
+[10/8/2026, 9:52:41 pm] LOGIN: User logged in: admin@university.in (admin)
+[10/8/2026, 9:54:26 pm] LOGIN: User logged in: student2@university.in (student)

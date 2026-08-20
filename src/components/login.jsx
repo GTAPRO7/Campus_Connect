@@ -76,6 +76,7 @@ export default function Login() {
 
       if (response.ok) {
         localStorage.setItem('studentAuth', 'true');
+        localStorage.setItem('token', data.token);
         localStorage.setItem('studentName', data.user.name); 
         localStorage.setItem('userRole', data.user.role); // <-- ADD THIS LINE
         

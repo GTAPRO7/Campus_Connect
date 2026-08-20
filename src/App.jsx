@@ -1,9 +1,6 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import './App.css'; // This imports all your Tailwind directives and custom animations
-
-// Import your page components
-// (Adjust these paths if you placed them inside a 'components' or 'pages' folder)
+import './App.css';
 import CampusConnect from './components/index';
 import Login from './components/login';
 import Profile from './components/profile';

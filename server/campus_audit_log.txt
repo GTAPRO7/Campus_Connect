@@ -1,0 +1,26 @@
+[10/8/2026, 10:42:27 pm] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 7:41:22 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 7:47:08 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 7:50:31 am] ADMIN ACTION: Admin created new user: student1@university.in with role: student
+[11/8/2026, 7:51:28 am] LOGIN FAILED: Failed attempt for email: admin@university.in
+[11/8/2026, 8:06:19 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 8:07:07 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 8:10:01 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 8:10:34 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 8:16:32 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 8:17:14 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 8:39:21 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 8:39:51 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 8:45:52 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 8:46:34 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 8:59:04 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 9:03:10 am] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 9:03:30 am] LOGIN: User logged in: admin@university.in (admin)
+[11/8/2026, 12:09:39 pm] SYSTEM: Server started and connected to MongoDB.
+[11/8/2026, 12:10:17 pm] LOGIN: User logged in: admin@university.in (admin)
+[18/8/2026, 12:31:33 pm] SYSTEM: Server started and connected to MongoDB.
+[18/8/2026, 12:33:12 pm] LOGIN: User logged in: admin@university.in (admin)
+[18/8/2026, 12:43:35 pm] SYSTEM: Server started and connected to MongoDB.
+[18/8/2026, 12:45:08 pm] SIGNUP: New student registered with email: student4@university.in
+[18/8/2026, 12:48:11 pm] ADMIN ACTION: User deleted: student4@university.in
+[18/8/2026, 1:00:24 pm] LOGIN: User logged in: admin@university.in (admin)
